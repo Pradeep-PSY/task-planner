@@ -287,6 +287,11 @@ export function WeekView({ onAddTask, onEditTask, onOpenDayView }: WeekViewProps
                           <span className="week-card__parent">{item.parentLabel}</span>
                         )}
                         <span className="week-card__title">{item.label}</span>
+                        {item.type === 'task' && item.task.notes && (
+                          <span className="week-card__notes" title={item.task.notes}>
+                            {item.task.notes}
+                          </span>
+                        )}
                         {/*
                       <div className="week-card__footer">
                         <span

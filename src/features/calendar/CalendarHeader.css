@@ -58,6 +58,12 @@
   }
 }
 
+@media (max-width: 359px) {
+  .cal-header__label {
+    white-space: normal;
+  }
+}
+
 .cal-header__nav {
   display: flex;
   align-items: center;

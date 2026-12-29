@@ -9,6 +9,7 @@ import {
 } from '../../lib/dates';
 import { getOverdueWindow } from '../../lib/overdue';
 import { syncParent } from '../../lib/sync';
+import { useToast, type ToastVariant } from '../../components/Toast';
 import './OverdueModal.css';
 
 interface Props {
@@ -29,11 +30,16 @@ export default function OverdueModal({ onClose, onEditTask }: Props) {
   const { state, dispatch } = useStore();
   const panelRef = useRef<HTMLDivElement>(null);
   const categoryListRef = useRef<HTMLDivElement>(null);
+  const cleanupButtonRef = useRef<HTMLButtonElement>(null);
+  const skipOptionRef = useRef<HTMLInputElement>(null);
+  const deleteOptionRef = useRef<HTMLInputElement>(null);
+  const { addToast } = useToast();
   const [tab, setTab] = useState<'window' | 'older'>('window');
   const [categoryIds, setCategoryIds] = useState<Set<number>>(new Set(state.categories.map((c) => c.id)));
   const [cleanupOpen, setCleanupOpen] = useState(false);
   const [cleanupMode, setCleanupMode] = useState<'skip' | 'delete'>('skip');
-  const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
+  const cleanupOpenRef = useRef(cleanupOpen);
+  cleanupOpenRef.current = cleanupOpen;
   const today = todayDayNum();
   const overdueWindow = getOverdueWindow(today, state.weekStartMonday);
 
@@ -52,7 +58,15 @@ export default function OverdueModal({ onClose, onEditTask }: Props) {
     const previous = document.activeElement as HTMLElement | null;
     panelRef.current?.focus();
     const key = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        if (cleanupOpenRef.current) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          closeCleanupPanel();
+          return;
+        }
+        onClose();
+      }
       if (event.key === 'Tab' && panelRef.current) {
         const focusable = panelRef.current.querySelectorAll<HTMLElement>(
           'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
@@ -75,12 +89,6 @@ export default function OverdueModal({ onClose, onEditTask }: Props) {
       previous?.focus();
     };
   }, [onClose]);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 5000);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const rows = useMemo<Row[]>(() => {
     const result: Row[] = [];
@@ -115,6 +123,20 @@ export default function OverdueModal({ onClose, onEditTask }: Props) {
   const windowRows = rows.filter((row) => row.day >= overdueWindow.start && row.day <= overdueWindow.end);
   const olderRows = rows.filter((row) => row.day < overdueWindow.start);
   const visibleRows = tab === 'window' ? windowRows : olderRows;
+  const olderTaskCount = olderRows.filter((row) => row.kind === 'task').length;
+  const olderSubtaskCount = olderRows.filter((row) => row.kind === 'subtask').length;
+  const olderItemCount = olderTaskCount + olderSubtaskCount;
+  const olderDescription = [
+    olderTaskCount > 0
+      ? `${olderTaskCount} ${olderTaskCount === 1 ? 'task' : 'tasks'}`
+      : '',
+    olderSubtaskCount > 0
+      ? `${olderSubtaskCount} ${olderSubtaskCount === 1 ? 'sub-task' : 'sub-tasks'}`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' and ');
+  const olderItemText = `${olderItemCount} ${olderItemCount === 1 ? 'item' : 'items'}`;
 
   function currentWeekGroup(day: number): string {
     const start = getOverdueWindow(today, state.weekStartMonday).currentStart;
@@ -139,7 +161,29 @@ export default function OverdueModal({ onClose, onEditTask }: Props) {
   }
 
   function showUndo(text: string, undo: () => void) {
-    setToast({ text, undo });
+    const [message] = text.split(' · ');
+    const variant: ToastVariant = message === 'Deleted' ? 'neutral' : 'success';
+    addToast({ message, variant, undo });
+  }
+
+  function closeCleanupPanel() {
+    setCleanupOpen(false);
+    window.requestAnimationFrame(() => cleanupButtonRef.current?.focus());
+  }
+
+  function handleCleanupKeys(event: React.KeyboardEvent<HTMLElement>) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeCleanupPanel();
+      return;
+    }
+
+    if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(event.key)) return;
+    event.preventDefault();
+    const nextMode = cleanupMode === 'skip' ? 'delete' : 'skip';
+    setCleanupMode(nextMode);
+    (nextMode === 'skip' ? skipOptionRef : deleteOptionRef).current?.focus();
   }
 
   function reschedule(row: Row) {
@@ -217,6 +261,9 @@ export default function OverdueModal({ onClose, onEditTask }: Props) {
   }
 
   function applyCleanup() {
+    const previousTasks = Array.from(
+      new Map(olderRows.map((row) => [row.task.id, structuredClone(row.task)])).values()
+    );
     for (const row of olderRows) {
       if (cleanupMode === 'delete') {
         if (row.kind === 'task') dispatch({ type: 'DELETE_TASK', taskId: row.task.id });
@@ -239,6 +286,23 @@ export default function OverdueModal({ onClose, onEditTask }: Props) {
       }
     }
     setCleanupOpen(false);
+    window.requestAnimationFrame(() => cleanupButtonRef.current?.focus());
+    if (olderItemCount > 0) {
+      const deleted = cleanupMode === 'delete';
+      addToast({
+        message: deleted
+          ? `${olderItemText} deleted`
+          : `${olderItemText} marked as skipped`,
+        variant: deleted ? 'neutral' : 'success',
+        undo: deleted
+          ? undefined
+          : () => {
+              for (const task of previousTasks) {
+                dispatch({ type: 'UPDATE_TASK', task });
+              }
+            },
+      });
+    }
   }
 
   return (
@@ -257,7 +321,14 @@ export default function OverdueModal({ onClose, onEditTask }: Props) {
         </header>
 
         <div className="overdue-tabs" role="tablist">
-          <button role="tab" aria-selected={tab === 'window'} onClick={() => setTab('window')}>
+          <button
+            role="tab"
+            aria-selected={tab === 'window'}
+            onClick={() => {
+              setTab('window');
+              setCleanupOpen(false);
+            }}
+          >
             Last 4 weeks ({windowRows.length})
           </button>
           <button role="tab" aria-selected={tab === 'older'} onClick={() => setTab('older')}>
@@ -293,21 +364,77 @@ export default function OverdueModal({ onClose, onEditTask }: Props) {
         {tab === 'older' && (
           <div className="overdue-cleanup-wrap">
             <span className="overdue-cleanup-count">{olderRows.length} older items</span>
-            <button className="overdue-cleanup" onClick={() => setCleanupOpen(true)}>
+            <button
+              ref={cleanupButtonRef}
+              className="overdue-cleanup"
+              onClick={() => setCleanupOpen((open) => !open)}
+              aria-expanded={cleanupOpen}
+              aria-controls="overdue-cleanup-panel"
+              disabled={olderItemCount === 0}
+            >
               Clean up
             </button>
-            {cleanupOpen && (
-              <div className="overdue-cleanup-panel" role="alert">
-                <strong>{olderRows.filter((r) => r.kind === 'task').length} tasks and {olderRows.filter((r) => r.kind === 'subtask').length} sub-tasks</strong>
-                <label><input type="radio" checked={cleanupMode === 'skip'} onChange={() => setCleanupMode('skip')} /> Mark as skipped</label>
-                <label><input type="radio" checked={cleanupMode === 'delete'} onChange={() => setCleanupMode('delete')} /> Delete permanently</label>
-                <div>
-                  <button onClick={applyCleanup}>Apply</button>
-                  <button onClick={() => setCleanupOpen(false)}>Cancel</button>
-                </div>
-              </div>
-            )}
           </div>
+        )}
+
+        {tab === 'older' && cleanupOpen && (
+          <section
+            className="overdue-cleanup-panel"
+            id="overdue-cleanup-panel"
+            aria-labelledby="overdue-cleanup-title"
+            data-escape-boundary
+            onKeyDown={handleCleanupKeys}
+            onAnimationEnd={() =>
+              (cleanupMode === 'skip' ? skipOptionRef : deleteOptionRef).current?.focus()
+            }
+          >
+            <h3 id="overdue-cleanup-title">
+              Clean up {olderDescription}
+            </h3>
+            <p>These are older than 4 weeks and still pending.</p>
+            <div className="cleanup-options" role="radiogroup" aria-label="Cleanup action">
+              <label className={`cleanup-option ${cleanupMode === 'skip' ? 'is-selected' : ''}`}>
+                <input
+                  ref={skipOptionRef}
+                  className="cleanup-option-radio"
+                  type="radio"
+                  name="overdue-cleanup-mode"
+                  value="skip"
+                  checked={cleanupMode === 'skip'}
+                  onChange={() => setCleanupMode('skip')}
+                />
+                <span className="cleanup-option-copy">
+                  <strong>Mark as skipped</strong>
+                  <span>Hidden from pending and overdue. You can restore them later from the edit form.</span>
+                </span>
+              </label>
+              <label className={`cleanup-option ${cleanupMode === 'delete' ? 'is-selected' : ''}`}>
+                <input
+                  ref={deleteOptionRef}
+                  className="cleanup-option-radio"
+                  type="radio"
+                  name="overdue-cleanup-mode"
+                  value="delete"
+                  checked={cleanupMode === 'delete'}
+                  onChange={() => setCleanupMode('delete')}
+                />
+                <span className="cleanup-option-copy">
+                  <strong>Delete permanently</strong>
+                  <span>Removes them for good. This cannot be undone.</span>
+                </span>
+              </label>
+            </div>
+            <div className="cleanup-footer">
+              <button className="cleanup-cancel" onClick={closeCleanupPanel}>Cancel</button>
+              <button
+                className={`cleanup-apply ${cleanupMode === 'delete' ? 'is-danger' : ''}`}
+                onClick={applyCleanup}
+                disabled={olderItemCount === 0}
+              >
+                {cleanupMode === 'delete' ? `Delete ${olderItemText}` : 'Apply'}
+              </button>
+            </div>
+          </section>
         )}
 
         <div className="overdue-content">
@@ -375,14 +502,6 @@ export default function OverdueModal({ onClose, onEditTask }: Props) {
           )}
         </div>
 
-        {toast && (
-          <div className="overdue-toast" role="status" aria-live="polite">
-            <span>{toast.text.split(' · ')[0]}</span>
-            {toast.undo && (
-              <button onClick={() => { toast.undo?.(); setToast(null); }}>Undo</button>
-            )}
-          </div>
-        )}
       </div>
     </div>
   );

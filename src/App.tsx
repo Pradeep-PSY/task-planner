@@ -121,7 +121,7 @@ export default function App() {
   }
 
   // On mobile, if view is week, default to month
-  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+  const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
   const activeView = isMobile && state.calendarView === 'week' ? 'month' : state.calendarView;
 
   // Calendar view component

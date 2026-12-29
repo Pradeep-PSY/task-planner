@@ -10,7 +10,7 @@
   gap: var(--space-24);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 639px) {
   .app {
     padding: var(--space-16) var(--space-12);
     gap: var(--space-16);
@@ -55,7 +55,7 @@
   margin-bottom: var(--space-4);
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .app-greeting {
     font-size: var(--fs-xl);
   }
@@ -169,7 +169,7 @@
   transform: translateX(-50%);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .app-brand-full { display: none; }
   .app-brand-mark { display: block; }
   .overdue-banner { grid-template-columns: auto 1fr auto; }

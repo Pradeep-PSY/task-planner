@@ -28,8 +28,11 @@ import {
   loadMeta,
   saveData,
   saveMeta,
+  ensureLoaded,
+  getMigrationError,
 } from './lib/storage';
-import { todayDayNum } from './lib/dates';
+import { todayDayNum, dayNumToDate, dateToDayNum, getWeekStart } from './lib/dates';
+import { syncParent, toggleMainTask } from './lib/sync';
 
 /* ------ State shape ------ */
 
@@ -49,6 +52,10 @@ export interface AppState {
   categoryFilter: Set<number> | null;
   /** Storage error message, if any. */
   storageError: string | null;
+  loadingRange: boolean;
+  dismissedOn: number | null;
+  dismissedCount: number;
+  completionToast: Task | null;
 }
 
 const initialState: AppState = {
@@ -61,6 +68,10 @@ const initialState: AppState = {
   viewDate: todayDayNum(),
   categoryFilter: null,
   storageError: null,
+  loadingRange: false,
+  dismissedOn: null,
+  dismissedCount: 0,
+  completionToast: null,
 };
 
 /* ------ Actions ------ */
@@ -82,7 +93,11 @@ export type Action =
   | { type: 'DELETE_CATEGORY'; categoryId: number; reassignTo: number }
   | { type: 'IMPORT_DATA'; data: AppData; meta: AppMeta }
   | { type: 'CLEAR_ALL' }
-  | { type: 'STORAGE_ERROR'; message: string };
+  | { type: 'STORAGE_ERROR'; message: string }
+  | { type: 'SET_LOADING_RANGE'; loading: boolean }
+  | { type: 'SET_DISMISSED'; day: number; count: number }
+  | { type: 'MERGE_LOADED_TASKS'; tasks: Task[] }
+  | { type: 'DISMISS_COMPLETION_TOAST' };
 
 function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
@@ -96,6 +111,10 @@ function reducer(state: AppState, action: Action): AppState {
         weekStartMonday: meta?.weekStartMonday ?? true,
         tasks: data?.tasks ?? [],
         categories: data?.categories?.length ? data.categories : [...DEFAULT_CATEGORIES],
+        dismissedOn: meta?.dismissedOn ?? null,
+        dismissedCount: meta?.dismissedCount ?? 0,
+        loadingRange: false,
+        completionToast: null,
       };
     }
 
@@ -120,7 +139,7 @@ function reducer(state: AppState, action: Action): AppState {
     case 'UPDATE_TASK':
       return {
         ...state,
-        tasks: state.tasks.map((t) => (t.id === action.task.id ? action.task : t)),
+        tasks: state.tasks.map((t) => (t.id === action.task.id ? syncParent(action.task) : t)),
       };
 
     case 'DELETE_TASK':
@@ -132,7 +151,7 @@ function reducer(state: AppState, action: Action): AppState {
     case 'TOGGLE_TASK':
       return {
         ...state,
-        tasks: state.tasks.map((t) => (t.id === action.taskId ? { ...t, done: !t.done } : t)),
+        tasks: state.tasks.map((t) => (t.id === action.taskId ? toggleMainTask(t) : t)),
       };
 
     case 'TOGGLE_SUBTASK':
@@ -143,8 +162,21 @@ function reducer(state: AppState, action: Action): AppState {
           const subtasks = t.subtasks.map((st: SubTask, i: number) =>
             i === action.subtaskIndex ? { ...st, done: !st.done } : st
           );
-          return { ...t, subtasks };
+          const updated = syncParent({ ...t, subtasks });
+          if (!t.done && updated.done) {
+            // completionToast is set outside tasks map below
+          }
+          return updated;
         }),
+        completionToast: (() => {
+          const task = state.tasks.find((t) => t.id === action.taskId);
+          if (!task) return state.completionToast;
+          const subtasks = task.subtasks.map((st, i) =>
+            i === action.subtaskIndex ? { ...st, done: !st.done } : st
+          );
+          const updated = syncParent({ ...task, subtasks });
+          return !task.done && updated.done ? task : state.completionToast;
+        })(),
       };
 
     case 'ADD_CATEGORY':
@@ -185,6 +217,14 @@ function reducer(state: AppState, action: Action): AppState {
 
     case 'STORAGE_ERROR':
       return { ...state, storageError: action.message };
+    case 'SET_LOADING_RANGE':
+      return { ...state, loadingRange: action.loading };
+    case 'SET_DISMISSED':
+      return { ...state, dismissedOn: action.day, dismissedCount: action.count };
+    case 'MERGE_LOADED_TASKS':
+      return { ...state, tasks: action.tasks };
+    case 'DISMISS_COMPLETION_TOAST':
+      return { ...state, completionToast: null };
 
     default:
       return state;
@@ -221,7 +261,43 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const data = loadData();
     const meta = loadMeta();
     dispatch({ type: 'INIT', data, meta });
+    const migrationError = getMigrationError();
+    if (migrationError) {
+      dispatch({
+        type: 'STORAGE_ERROR',
+        message: `${migrationError} Your original v1 data has been kept. Please export it.`,
+      });
+    }
   }, []);
+
+  useEffect(() => {
+    if (!state.loaded) return;
+    dispatch({ type: 'SET_LOADING_RANGE', loading: true });
+    const timer = window.setTimeout(() => {
+      let rangeStart = state.viewDate;
+      let rangeEnd = state.viewDate;
+      if (state.calendarView === 'week') {
+        const date = dayNumToDate(state.viewDate);
+        const start = getWeekStart(date, state.weekStartMonday);
+        rangeStart = dateToDayNum(start);
+        rangeEnd = rangeStart + 6;
+      } else if (state.calendarView === 'month') {
+        const date = dayNumToDate(state.viewDate);
+        const start = new Date(date.getFullYear(), date.getMonth(), 1);
+        const end = new Date(date.getFullYear(), date.getMonth() + 1, 0);
+        rangeStart = dateToDayNum(start);
+        rangeEnd = dateToDayNum(end);
+      } else {
+        rangeEnd = state.viewDate + 7;
+      }
+      const next = ensureLoaded(rangeStart, rangeEnd);
+      if (next.length !== state.tasks.length) {
+        dispatch({ type: 'MERGE_LOADED_TASKS', tasks: next });
+      }
+      dispatch({ type: 'SET_LOADING_RANGE', loading: false });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [state.loaded, state.viewDate, state.calendarView, state.weekStartMonday]);
 
   // Debounced save
   const scheduleSave = useCallback(() => {
@@ -232,9 +308,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       try {
         saveData({ tasks: s.tasks, categories: s.categories });
         saveMeta({
-          version: 1,
+          version: 2,
           userName: s.userName,
           weekStartMonday: s.weekStartMonday,
+          dismissedOn: s.dismissedOn ?? undefined,
+          dismissedCount: s.dismissedCount,
         });
       } catch (err: unknown) {
         dispatch({
@@ -254,7 +332,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       prev.tasks !== state.tasks ||
       prev.categories !== state.categories ||
       prev.userName !== state.userName ||
-      prev.weekStartMonday !== state.weekStartMonday
+      prev.weekStartMonday !== state.weekStartMonday ||
+      prev.dismissedOn !== state.dismissedOn ||
+      prev.dismissedCount !== state.dismissedCount
     ) {
       scheduleSave();
     }
@@ -273,9 +353,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       try {
         saveData({ tasks: s.tasks, categories: s.categories });
         saveMeta({
-          version: 1,
+          version: 2,
           userName: s.userName,
           weekStartMonday: s.weekStartMonday,
+          dismissedOn: s.dismissedOn ?? undefined,
+          dismissedCount: s.dismissedCount,
         });
       } catch {
         /* best-effort */
@@ -307,9 +389,9 @@ export function getPendingCounts(tasks: Task[]): {
   let pendingTasks = 0;
   let pendingSubtasks = 0;
   for (const t of tasks) {
-    if (!t.done) pendingTasks++;
+    if (!t.done && !t.skipped) pendingTasks++;
     for (const st of t.subtasks) {
-      if (!st.done) pendingSubtasks++;
+      if (!st.done && !st.skipped) pendingSubtasks++;
     }
   }
   return { totalTasks: tasks.length, pendingTasks, pendingSubtasks };

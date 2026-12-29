@@ -2,7 +2,7 @@
  * Main App component — orchestrates views and state.
  */
 
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { useStore, getPendingCounts } from './store';
 import { getGreeting, getHelperText } from './lib/greeting';
 import { todayDayNum, dayNumToDate } from './lib/dates';
@@ -16,6 +16,9 @@ import { DayViewModal } from './features/calendar/DayViewModal';
 import { TaskFormModal } from './features/tasks/TaskFormModal';
 import CategoryManager from './features/categories/CategoryManager';
 import SettingsModal from './components/SettingsModal';
+import Logo from './components/Logo';
+import OverdueModal from './features/calendar/OverdueModal';
+import { getOverdueCounts, formatOverdueBanner } from './lib/overdue';
 import type { Task } from './lib/types';
 import './App.css';
 
@@ -27,6 +30,7 @@ export default function App() {
   const [showTaskForm, setShowTaskForm] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showCategoryManager, setShowCategoryManager] = useState(false);
+  const [showOverdue, setShowOverdue] = useState(false);
 
   // Greeting
   const greeting = state.userName ? getGreeting(state.userName) : '';
@@ -35,6 +39,31 @@ export default function App() {
     [state.tasks]
   );
   const helperText = getHelperText(totalTasks, pendingTasks, pendingSubtasks);
+  const overdueCounts = useMemo(
+    () => getOverdueCounts(state.tasks, todayDayNum(), state.weekStartMonday),
+    [state.tasks, state.weekStartMonday]
+  );
+  const overdueDismissed =
+    state.dismissedOn === todayDayNum() &&
+    overdueCounts.total <= (state.dismissedCount ?? Number.MAX_SAFE_INTEGER);
+  const showOverdueBanner =
+    overdueCounts.total > 0 && !overdueDismissed;
+
+  useEffect(() => {
+    if (!state.completionToast) return;
+    const timer = window.setTimeout(
+      () => dispatch({ type: 'DISMISS_COMPLETION_TOAST' }),
+      5000
+    );
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') dispatch({ type: 'DISMISS_COMPLETION_TOAST' });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [state.completionToast, dispatch]);
 
   // Filtered tasks
   const filteredTasks = useMemo(() => {
@@ -125,6 +154,15 @@ export default function App() {
       {/* Header */}
       <header className="app-header">
         <div className="app-header-left">
+          <div className="app-brand-row">
+            <div className="app-brand-full"><Logo variant="full" onClick={handleGoToday} /></div>
+            <div className="app-brand-mark"><Logo variant="mark" onClick={handleGoToday} /></div>
+            {overdueCounts.total > 0 && overdueDismissed && !showOverdueBanner && (
+              <button className="overdue-chip" onClick={() => setShowOverdue(true)}>
+                {overdueCounts.total} overdue
+              </button>
+            )}
+          </div>
           <h1 className="app-greeting heading-serif">{greeting}</h1>
           <p className="app-helper-text">{helperText}</p>
         </div>
@@ -161,6 +199,27 @@ export default function App() {
         </div>
       </header>
 
+      {showOverdueBanner && (
+        <aside className="overdue-banner" aria-label="Overdue tasks">
+          <span className="overdue-banner__icon" aria-hidden="true">!</span>
+          <p>{formatOverdueBanner(overdueCounts)}</p>
+          <div className="overdue-banner__actions">
+            <button className="overdue-banner__view" onClick={() => setShowOverdue(true)}>View all</button>
+            <button
+              className="overdue-banner__dismiss"
+              aria-label="Dismiss for today"
+              onClick={() => dispatch({
+                type: 'SET_DISMISSED',
+                day: todayDayNum(),
+                count: overdueCounts.total,
+              })}
+            >
+              ×
+            </button>
+          </div>
+        </aside>
+      )}
+
       {/* Calendar controls */}
       <CalendarHeader />
 
@@ -168,9 +227,25 @@ export default function App() {
       <CategoryFilter onManageCategories={() => setShowCategoryManager(true)} />
 
       {/* Calendar view */}
-      <main className="app-main">{calendarContent}</main>
+      <main className="app-main" aria-busy={state.loadingRange}>
+        {state.loadingRange && <div className="app-loading-range">Loading…</div>}
+        {calendarContent}
+      </main>
 
       {/* Storage error toast */}
+      {state.completionToast && (
+        <div className="app-toast completion-toast" role="status" aria-live="polite">
+          <span>Task completed</span>
+          <button
+            onClick={() => {
+              dispatch({ type: 'UPDATE_TASK', task: state.completionToast! });
+              dispatch({ type: 'DISMISS_COMPLETION_TOAST' });
+            }}
+          >
+            Undo
+          </button>
+        </div>
+      )}
       {state.storageError && (
         <div className="app-toast app-toast-error" role="alert">
           <p>{state.storageError}</p>
@@ -179,6 +254,12 @@ export default function App() {
       )}
 
       {/* Modals */}
+      {showOverdue && (
+        <OverdueModal
+          onClose={() => setShowOverdue(false)}
+          onEditTask={handleEditTask}
+        />
+      )}
       {viewingDayNum !== undefined && (
         <DayViewModal
           dayNum={viewingDayNum}

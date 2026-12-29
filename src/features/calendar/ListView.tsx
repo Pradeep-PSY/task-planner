@@ -51,7 +51,7 @@ export function ListView({ tasks, categories, onEditTask, dispatch }: ListViewPr
           return (
             <div
               key={task.id}
-              className={`list-item ${task.done ? 'is-done' : ''}`}
+              className={`list-item ${task.done ? 'is-done' : ''} ${task.skipped ? 'is-skipped' : ''}`}
               onClick={() => onEditTask(task.id)}
             >
               <div className="list-col-status" onClick={(e) => e.stopPropagation()}>
@@ -64,6 +64,7 @@ export function ListView({ tasks, categories, onEditTask, dispatch }: ListViewPr
               </div>
               <div className="list-col-title">
                 <span className="list-task-title">{task.title}</span>
+                {task.skipped && <span className="list-task-skipped">Skipped</span>}
                 {task.notes && <span className="list-task-notes">{task.notes}</span>}
               </div>
               <div className="list-col-cat">

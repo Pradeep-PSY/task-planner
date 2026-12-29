@@ -93,7 +93,7 @@ export function DayViewModal({
                 return (
                   <div
                     key={task.id}
-                    className={`day-modal-task-card ${task.done ? 'is-done' : ''}`}
+                    className={`day-modal-task-card ${task.done ? 'is-done' : ''} ${task.skipped ? 'is-skipped' : ''}`}
                     onClick={() => {
                       onClose();
                       onEditTask(task.id);
@@ -110,6 +110,7 @@ export function DayViewModal({
                       </label>
                       <div className="day-modal-task-info">
                         <span className="day-modal-task-title">{task.title}</span>
+                        {task.skipped && <span className="day-modal-task-skipped">Skipped</span>}
                         {task.notes && <span className="day-modal-task-notes">{task.notes}</span>}
                         <div className="day-modal-task-meta">
                           {cat && (

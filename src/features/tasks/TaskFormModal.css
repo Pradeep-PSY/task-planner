@@ -105,6 +105,12 @@
   flex: 1;
 }
 
+.task-form-skipped {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
 .task-form-error {
   background: var(--color-danger-light);
   color: var(--color-danger);

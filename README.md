@@ -1,6 +1,6 @@
-# Plan — Task Planner & To-Do Web App
+# Task Planner
 
-**Plan** is a calm, warm, editorial, and trustworthy task planner web application built with React, TypeScript, and Vite. Designed with an aesthetic inspired by clean typography and warm neutral tones, it helps you plan your days, weeks, and months effortlessly without any backend complexity—everything is stored securely right in your browser.
+**Task Planner** is a calm, warm, editorial, and trustworthy task planner web application built with React, TypeScript, and Vite. Designed with an aesthetic inspired by clean typography and warm neutral tones, it helps you plan your days, weeks, and months effortlessly without any backend complexity—everything is stored securely right in your browser.
 
 ---
 

@@ -162,13 +162,6 @@
   font-size: 20px;
 }
 
-.completion-toast {
-  bottom: var(--space-24);
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
-}
-
 @media (max-width: 639px) {
   .app-brand-full { display: none; }
   .app-brand-mark { display: block; }
@@ -231,34 +224,6 @@
   border-color: var(--color-border-strong);
   color: var(--color-text);
   background: var(--color-bg-warm);
-}
-
-.app-toast {
-  position: fixed;
-  bottom: var(--space-24);
-  right: var(--space-24);
-  background: var(--color-bg-raised);
-  border: 1px solid var(--color-border);
-  padding: var(--space-16);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
-  display: flex;
-  align-items: center;
-  gap: var(--space-16);
-  z-index: var(--z-toast);
-  font-size: var(--fs-sm);
-}
-
-.app-toast-error {
-  border-color: var(--color-danger);
-  background: var(--color-danger-light);
-  color: var(--color-danger);
-}
-
-.app-toast button {
-  font-weight: var(--fw-medium);
-  text-decoration: underline;
-  cursor: pointer;
 }
 
 .app-main {

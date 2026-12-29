@@ -16,6 +16,7 @@ import { DayViewModal } from './features/calendar/DayViewModal';
 import { TaskFormModal } from './features/tasks/TaskFormModal';
 import CategoryManager from './features/categories/CategoryManager';
 import SettingsModal from './components/SettingsModal';
+import { useToast } from './components/Toast';
 import Logo from './components/Logo';
 import OverdueModal from './features/calendar/OverdueModal';
 import { getOverdueCounts, formatOverdueBanner } from './lib/overdue';
@@ -24,6 +25,7 @@ import './App.css';
 
 export default function App() {
   const { state, dispatch } = useStore();
+  const { addToast } = useToast();
   const [editingTask, setEditingTask] = useState<Task | undefined>(undefined);
   const [addingForDate, setAddingForDate] = useState<number | undefined>(undefined);
   const [viewingDayNum, setViewingDayNum] = useState<number | undefined>(undefined);
@@ -51,19 +53,20 @@ export default function App() {
 
   useEffect(() => {
     if (!state.completionToast) return;
-    const timer = window.setTimeout(
-      () => dispatch({ type: 'DISMISS_COMPLETION_TOAST' }),
-      5000
-    );
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') dispatch({ type: 'DISMISS_COMPLETION_TOAST' });
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [state.completionToast, dispatch]);
+    const previousTask = state.completionToast;
+    addToast({
+      message: 'Task completed',
+      variant: 'success',
+      undo: () => dispatch({ type: 'UPDATE_TASK', task: previousTask }),
+    });
+    dispatch({ type: 'DISMISS_COMPLETION_TOAST' });
+  }, [state.completionToast, dispatch, addToast]);
+
+  useEffect(() => {
+    if (!state.storageError) return;
+    addToast({ message: state.storageError, variant: 'error' });
+    dispatch({ type: 'STORAGE_ERROR', message: '' });
+  }, [state.storageError, dispatch, addToast]);
 
   // Filtered tasks
   const filteredTasks = useMemo(() => {
@@ -231,27 +234,6 @@ export default function App() {
         {state.loadingRange && <div className="app-loading-range">Loading…</div>}
         {calendarContent}
       </main>
-
-      {/* Storage error toast */}
-      {state.completionToast && (
-        <div className="app-toast completion-toast" role="status" aria-live="polite">
-          <span>Task completed</span>
-          <button
-            onClick={() => {
-              dispatch({ type: 'UPDATE_TASK', task: state.completionToast! });
-              dispatch({ type: 'DISMISS_COMPLETION_TOAST' });
-            }}
-          >
-            Undo
-          </button>
-        </div>
-      )}
-      {state.storageError && (
-        <div className="app-toast app-toast-error" role="alert">
-          <p>{state.storageError}</p>
-          <button onClick={() => dispatch({ type: 'STORAGE_ERROR', message: '' })}>Dismiss</button>
-        </div>
-      )}
 
       {/* Modals */}
       {showOverdue && (

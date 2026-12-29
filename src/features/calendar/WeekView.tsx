@@ -197,7 +197,7 @@ export function WeekView({ onAddTask, onEditTask, onOpenDayView }: WeekViewProps
               return (
                 <button
                   key={bar.task.id}
-                  className={`week-view__bar ${bar.task.done ? 'week-view__bar--done' : ''}`}
+                  className={`week-view__bar ${bar.task.done ? 'week-view__bar--done' : ''} ${bar.task.skipped ? 'week-view__bar--skipped' : ''}`}
                   style={
                     {
                       gridColumn: `${bar.startCol + 1} / span ${span}`,
@@ -219,6 +219,7 @@ export function WeekView({ onAddTask, onEditTask, onOpenDayView }: WeekViewProps
                     </span>
                   )}
                   <span className="week-view__bar-title">{bar.task.title}</span>
+                  {bar.task.skipped && <span className="week-view__bar-skipped">Skipped</span>}
                   {progress && <span className="week-view__bar-progress">{progress}</span>}
                   {isOverdue && <span className="week-view__overdue-badge">overdue</span>}
                   {bar.continuesAfter && (
@@ -286,6 +287,11 @@ export function WeekView({ onAddTask, onEditTask, onOpenDayView }: WeekViewProps
                           <span className="week-card__parent">{item.parentLabel}</span>
                         )}
                         <span className="week-card__title">{item.label}</span>
+                        {item.type === 'task' && item.task.notes && (
+                          <span className="week-card__notes" title={item.task.notes}>
+                            {item.task.notes}
+                          </span>
+                        )}
                         {/*
                       <div className="week-card__footer">
                         <span

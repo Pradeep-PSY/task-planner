@@ -33,7 +33,9 @@ export function ListView({ tasks, categories, onEditTask, dispatch }: ListViewPr
   return (
     <div className="list-view" role="region" aria-label="Tasks list">
       <div className="list-header-row">
-        <span>Status</span>
+        <span className="list-header-status">
+          <span className="list-sr-only">Status</span>
+        </span>
         <span>Task</span>
         <span>Category</span>
         <span>Dates</span>
@@ -51,7 +53,7 @@ export function ListView({ tasks, categories, onEditTask, dispatch }: ListViewPr
           return (
             <div
               key={task.id}
-              className={`list-item ${task.done ? 'is-done' : ''}`}
+              className={`list-item ${task.done ? 'is-done' : ''} ${task.skipped ? 'is-skipped' : ''}`}
               onClick={() => onEditTask(task.id)}
             >
               <div className="list-col-status" onClick={(e) => e.stopPropagation()}>
@@ -64,25 +66,32 @@ export function ListView({ tasks, categories, onEditTask, dispatch }: ListViewPr
               </div>
               <div className="list-col-title">
                 <span className="list-task-title">{task.title}</span>
-                {task.notes && <span className="list-task-notes">{task.notes}</span>}
-              </div>
-              <div className="list-col-cat">
-                {cat && (
-                  <span className="list-cat-badge" style={{ backgroundColor: cat.color }}>
-                    {cat.name}
+                {task.skipped && <span className="list-task-skipped">Skipped</span>}
+                {task.notes && (
+                  <span className="list-task-notes" title={task.notes}>
+                    {task.notes}
                   </span>
                 )}
               </div>
-              <div className="list-col-dates">
-                {formatShortDate(startDate)} – {formatShortDate(endDate)}
-              </div>
-              <div className="list-col-priority">
-                <span className={`priority-tag priority-${task.priority}`}>
-                  {PRIORITY_LABELS[task.priority]}
-                </span>
-              </div>
-              <div className="list-col-sub">
-                {totalSub > 0 ? `${completedSub}/${totalSub}` : '—'}
+              <div className="list-col-meta">
+                <div className="list-col-cat">
+                  {cat && (
+                    <span className="list-cat-badge" style={{ backgroundColor: cat.color }}>
+                      {cat.name}
+                    </span>
+                  )}
+                </div>
+                <div className="list-col-dates">
+                  {formatShortDate(startDate)} – {formatShortDate(endDate)}
+                </div>
+                <div className="list-col-priority">
+                  <span className={`priority-tag priority-${task.priority}`}>
+                    {PRIORITY_LABELS[task.priority]}
+                  </span>
+                </div>
+                <div className="list-col-sub">
+                  {totalSub > 0 ? `${completedSub}/${totalSub}` : '—'}
+                </div>
               </div>
             </div>
           );

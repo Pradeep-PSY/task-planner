@@ -13,7 +13,7 @@ describe('Greeting and helper logic', () => {
   });
 
   it('should return correct helper text', () => {
-    expect(getHelperText(0, 0, 0)).toBe('Plan your first task.');
+    expect(getHelperText(0, 0, 0)).toBe('Add your first task.');
     expect(getHelperText(5, 0, 0)).toBe("You're all caught up.");
     expect(getHelperText(5, 3, 0)).toBe('You have 3 pending tasks.');
     expect(getHelperText(5, 0, 2)).toBe('You have 2 sub-tasks pending across your main tasks.');

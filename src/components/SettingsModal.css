@@ -397,7 +397,7 @@
 
 /* --- Responsive --- */
 
-@media (max-width: 480px) {
+@media (max-width: 639px) {
   .settings-panel {
     padding: var(--space-24) var(--space-16);
     max-height: 90vh;

@@ -52,9 +52,15 @@
   box-shadow: var(--shadow-sm);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 639px) {
   .cal-header__tab--desktop-only {
     display: none !important;
+  }
+}
+
+@media (max-width: 359px) {
+  .cal-header__label {
+    white-space: normal;
   }
 }
 

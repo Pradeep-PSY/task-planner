@@ -7,6 +7,7 @@
 
 import React, { useState, useRef, useEffect, type FormEvent } from 'react';
 import { useStore } from '../../store';
+import Logo from '../../components/Logo';
 import './WelcomeScreen.css';
 
 export default function WelcomeScreen() {
@@ -30,6 +31,7 @@ export default function WelcomeScreen() {
   return (
     <main className="welcome">
       <div className="welcome__card">
+        <div className="welcome__logo"><Logo variant="mark" /></div>
         <h1 className="welcome__headline">
           Welcome.
           <br />

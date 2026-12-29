@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { serializeData, deserializeData, measureStorage } from '../storage';
 import type { AppData, Task, Category } from '../types';
+import { monthForDay, partitionData, buildSpanIndex } from '../storage';
+import { dateToDayNum } from '../dates';
 
 describe('Storage compression round trip', () => {
   it('should round-trip simple data correctly', () => {
@@ -25,6 +27,35 @@ describe('Storage compression round trip', () => {
     const restored = deserializeData(compressed);
 
     expect(restored).toEqual(data);
+  });
+
+  describe('v2 bucket partitioning', () => {
+    it('keeps todo tasks in core and buckets completed tasks by start month', () => {
+      const categories: Category[] = [{ id: 1, name: 'Work', color: 'var(--cat-blue)' }];
+      const tasks: Task[] = [
+        { id: 'todo', title: 'Todo', notes: '', categoryId: 1, done: false, startDay: 20000, endDay: 20005, priority: 1, subtasks: [] },
+        { id: 'done', title: 'Done', notes: '', categoryId: 1, done: true, startDay: 20300, endDay: 20305, priority: 1, subtasks: [] },
+      ];
+      const partition = partitionData({ tasks, categories });
+      expect(partition.core.map((task) => task.id)).toEqual(['todo']);
+      expect(partition.buckets[monthForDay(20300)].map((task) => task.id)).toEqual(['done']);
+    });
+
+    it('indexes a task spanning December into January', () => {
+      const task: Task = {
+        id: 'span',
+        title: 'Span',
+        notes: '',
+        categoryId: 1,
+        done: true,
+        startDay: dateToDayNum(new Date(2026, 11, 28)),
+        endDay: dateToDayNum(new Date(2027, 0, 3)),
+        priority: 1,
+        subtasks: [],
+      };
+      const index = buildSpanIndex([task]);
+      expect(index[monthForDay(task.startDay)]).toBe(monthForDay(task.endDay));
+    });
   });
 
   it('should handle 1,000+ tasks efficiently', () => {

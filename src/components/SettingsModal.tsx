@@ -13,7 +13,7 @@ import React, {
   type KeyboardEvent,
 } from 'react';
 import { useStore } from '../store';
-import { exportData, parseImportFile, measureStorage } from '../lib/storage';
+import { exportData, parseImportFile, measureStorage, getStorageInfo } from '../lib/storage';
 import type { AppData, AppMeta } from '../lib/types';
 import './SettingsModal.css';
 
@@ -35,6 +35,9 @@ export default function SettingsModal({ onClose }: SettingsModalProps) {
   const [storageInfo, setStorageInfo] = useState<{
     compressed: number;
     uncompressed: number;
+    stores?: Array<{ store: string; compressed: number; uncompressed: number }>;
+    loadedBuckets?: number;
+    totalBuckets?: number;
   } | null>(null);
 
   useEffect(() => {
@@ -43,7 +46,8 @@ export default function SettingsModal({ onClose }: SettingsModalProps) {
         tasks: state.tasks,
         categories: state.categories,
       });
-      setStorageInfo(info);
+      const detailed = getStorageInfo();
+      setStorageInfo({ ...info, ...detailed });
     } catch {
       setStorageInfo(null);
     }
@@ -123,9 +127,11 @@ export default function SettingsModal({ onClose }: SettingsModalProps) {
       categories: state.categories,
     };
     const meta: AppMeta = {
-      version: 1,
+      version: 2,
       userName: state.userName,
       weekStartMonday: state.weekStartMonday,
+      dismissedOn: state.dismissedOn ?? undefined,
+      dismissedCount: state.dismissedCount,
     };
     exportData(appData, meta);
   };

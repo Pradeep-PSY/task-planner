@@ -39,15 +39,17 @@ export function TaskFormModal({ editTask, defaultDate, onClose }: TaskFormModalP
   const [notes, setNotes] = useState(editTask?.notes ?? '');
   const [categoryId, setCategoryId] = useState(editTask?.categoryId ?? categories[0]?.id ?? 1);
   const [priority, setPriority] = useState<Priority>(editTask?.priority ?? 1);
+  const [skipped, setSkipped] = useState(editTask?.skipped ?? false);
   const [startDateStr, setStartDateStr] = useState(toInputDateStr(initialStart));
   const [endDateStr, setEndDateStr] = useState(toInputDateStr(initialEnd));
   const [subtasks, setSubtasks] = useState<
-    Array<{ title: string; done: boolean; dateStr: string }>
+    Array<{ title: string; done: boolean; skipped: boolean; dateStr: string }>
   >(
     editTask
       ? editTask.subtasks.map((st) => ({
           title: st.title,
           done: st.done,
+          skipped: st.skipped ?? false,
           dateStr: toInputDateStr(dayNumToDate(st.day)),
         }))
       : []
@@ -71,7 +73,7 @@ export function TaskFormModal({ editTask, defaultDate, onClose }: TaskFormModalP
   });
 
   const handleAddSubtask = () => {
-    setSubtasks([...subtasks, { title: '', done: false, dateStr: startDateStr }]);
+    setSubtasks([...subtasks, { title: '', done: false, skipped: false, dateStr: startDateStr }]);
   };
 
   const handleUpdateSubtask = (index: number, field: string, value: any) => {
@@ -129,6 +131,7 @@ export function TaskFormModal({ editTask, defaultDate, onClose }: TaskFormModalP
         return {
           title: st.title.trim(),
           done: st.done,
+          skipped: st.skipped,
           day: clampedDay,
         };
       });
@@ -139,6 +142,7 @@ export function TaskFormModal({ editTask, defaultDate, onClose }: TaskFormModalP
       notes: notes.trim(),
       categoryId,
       done: editTask ? editTask.done : false,
+      skipped,
       startDay,
       endDay,
       priority,
@@ -207,6 +211,17 @@ export function TaskFormModal({ editTask, defaultDate, onClose }: TaskFormModalP
                 ))}
               </select>
             </div>
+
+            {editTask && (
+              <label className="task-form-skipped">
+                <input
+                  type="checkbox"
+                  checked={skipped}
+                  onChange={(e) => setSkipped(e.target.checked)}
+                />
+                Skipped
+              </label>
+            )}
 
             <div className="task-form-group">
               <label htmlFor="task-priority">Priority</label>
@@ -298,6 +313,16 @@ export function TaskFormModal({ editTask, defaultDate, onClose }: TaskFormModalP
                     onChange={(e) => handleUpdateSubtask(idx, 'dateStr', e.target.value)}
                     aria-label="Subtask date"
                   />
+                  {editTask && (
+                    <label title="Skipped" aria-label="Skipped sub-task">
+                      <input
+                        type="checkbox"
+                        checked={st.skipped}
+                        onChange={(e) => handleUpdateSubtask(idx, 'skipped', e.target.checked)}
+                      />
+                      Skipped
+                    </label>
+                  )}
                   <div className="subtask-actions">
                     <button
                       type="button"

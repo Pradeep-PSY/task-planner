@@ -10,6 +10,8 @@ export const PRIORITY_LABELS: Record<Priority, string> = { 0: 'Low', 1: 'Normal'
 export interface SubTask {
   title: string;
   done: boolean;
+  /** Skipped sub-tasks are neither pending nor overdue. */
+  skipped?: boolean;
   /** Day number (days since epoch). Must be within parent's range. */
   day: number;
 }
@@ -23,6 +25,8 @@ export interface Task {
   categoryId: number;
   /** false = todo, true = done */
   done: boolean;
+  /** Skipped tasks are neither pending nor overdue. */
+  skipped?: boolean;
   /** Start day number. */
   startDay: number;
   /** End day number (inclusive). */
@@ -49,12 +53,15 @@ export interface AppMeta {
   version: number;
   userName: string;
   weekStartMonday: boolean;
+  dismissedOn?: number;
+  dismissedCount?: number;
+  theme?: 'light' | 'dark' | 'system';
 }
 
 /* ------ Compact (storage) formats ------ */
 
-/** Compact sub-task: [title, done(0|1), dayNum] */
-export type CompactSubTask = [string, 0 | 1, number];
+/** Compact sub-task: [title, done(0|1), dayNum, skipped(0|1)?] */
+export type CompactSubTask = [string, 0 | 1, number, (0 | 1)?];
 
 /** Compact task object with short keys. */
 export interface CompactTask {
@@ -62,7 +69,7 @@ export interface CompactTask {
   t: string; // title
   n?: string; // notes (omitted if empty)
   c: number; // category index
-  s: 0 | 1; // status: 0 = todo, 1 = done
+  s: 0 | 1 | 2; // status: 0 = todo, 1 = done, 2 = skipped
   a: number; // start day
   b: number; // end day
   p?: 0 | 1 | 2; // priority (omitted if 1/normal)

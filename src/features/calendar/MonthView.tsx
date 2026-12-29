@@ -154,10 +154,15 @@ export function MonthView({ onAddTask, onOpenDayView, onEditTask }: MonthViewPro
                         isMulti ? 'month-view__task-bar--multi' : ''
                       }`}
                       style={{ backgroundColor: color + '22', borderLeftColor: color }}
-                      title={t.title}
+                      title={t.notes ? `${t.title} — ${t.notes}` : t.title}
                     >
                       <span className="month-view__task-dot" style={{ backgroundColor: color }} />
                       <span className="month-view__task-title">{t.title}</span>
+                      {t.notes && (
+                        <span className="month-view__task-notes" title={t.notes}>
+                          {t.notes}
+                        </span>
+                      )}
                     </button>
                   );
                 })}

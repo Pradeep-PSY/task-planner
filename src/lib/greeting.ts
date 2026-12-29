@@ -33,7 +33,7 @@ export function getHelperText(
   pendingSubtasks: number
 ): string {
   if (totalTasks === 0) {
-    return 'Plan your first task.';
+    return 'Add your first task.';
   }
   if (pendingTasks === 0 && pendingSubtasks === 0) {
     return "You're all caught up.";

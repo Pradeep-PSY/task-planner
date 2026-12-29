@@ -26,24 +26,28 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex: 0 0 auto;
   padding: var(--space-20) var(--space-24);
   border-bottom: 1px solid var(--color-border);
 }
 
 .overdue-header h2 { margin: 0; }
-.overdue-close { font-size: 24px; width: 40px; height: 40px; border-radius: 50%; }
+.overdue-close { width: 40px; height: 40px; border-radius: 50%; font-size: 24px; }
 
 .overdue-tabs {
   display: flex;
+  flex: 0 0 auto;
   gap: var(--space-8);
   padding: var(--space-12) var(--space-24) 0;
   border-bottom: 1px solid var(--color-border);
 }
 
 .overdue-tabs button {
+  min-height: 44px;
   padding: var(--space-12) var(--space-8);
   border-bottom: 2px solid transparent;
   color: var(--color-text-secondary);
+  white-space: nowrap;
 }
 
 .overdue-tabs button[aria-selected='true'] {
@@ -51,22 +55,51 @@
   color: var(--color-text);
 }
 
+.overdue-category-viewport {
+  position: relative;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.overdue-category-viewport.is-scrollable::after {
+  position: absolute;
+  top: 4px;
+  right: 0;
+  bottom: 8px;
+  width: 28px;
+  background: linear-gradient(90deg, transparent, var(--color-bg-raised));
+  content: '';
+  pointer-events: none;
+}
+
 .overdue-categories {
   display: flex;
-  gap: var(--space-8);
+  flex-wrap: nowrap;
+  gap: 8px;
   overflow-x: auto;
-  padding: var(--space-12) var(--space-24);
+  overflow-y: visible;
+  padding: 4px var(--space-24) 8px;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.overdue-categories::-webkit-scrollbar { height: 4px; }
+.overdue-categories::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--color-border-strong);
 }
 
 .overdue-categories button {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 6px;
   min-height: 32px;
-  padding: 6px 10px;
+  padding: 0 12px;
   border: 1px solid var(--color-border);
   border-radius: 999px;
   color: var(--color-text-secondary);
+  line-height: 1;
   white-space: nowrap;
 }
 
@@ -79,25 +112,49 @@
 .overdue-categories button span {
   width: 8px;
   height: 8px;
+  flex: 0 0 8px;
   border-radius: 50%;
 }
 
 .overdue-cleanup-wrap {
   position: relative;
-  padding: 0 var(--space-24) var(--space-12);
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  min-height: 52px;
+  margin: 12px var(--space-24);
+}
+
+.overdue-cleanup-count {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
 }
 
 .overdue-cleanup {
+  min-height: 36px;
+  padding: 0 var(--space-12);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-raised);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+}
+
+.overdue-cleanup:hover {
+  border-color: var(--color-accent-muted);
   color: var(--color-accent);
-  text-decoration: underline;
+  background: var(--color-accent-light);
 }
 
 .overdue-cleanup-panel {
   position: absolute;
   z-index: 2;
-  top: 36px;
-  left: var(--space-24);
-  width: 280px;
+  top: calc(100% + 4px);
+  right: 0;
+  width: min(300px, calc(100vw - 48px));
   display: grid;
   gap: var(--space-8);
   padding: var(--space-16);
@@ -111,6 +168,8 @@
 .overdue-cleanup-panel div { display: flex; gap: var(--space-8); }
 
 .overdue-content {
+  min-height: 0;
+  flex: 1 1 auto;
   overflow-y: auto;
   padding: 0 var(--space-24) var(--space-24);
 }
@@ -124,58 +183,141 @@
 
 .overdue-row {
   display: grid;
-  grid-template-columns: 20px minmax(180px, 1fr) 110px auto;
-  align-items: center;
-  gap: var(--space-12);
-  min-height: 64px;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 0;
   border-bottom: 1px solid var(--color-border);
 }
 
+.overdue-row--subtask {
+  margin-left: 16px;
+  padding-left: 12px;
+  border-left: 1px solid var(--color-border-strong);
+}
+
+.overdue-row-check {
+  width: 18px;
+  height: 18px;
+  margin: 3px auto 0;
+  accent-color: var(--color-accent);
+}
+
 .overdue-row-main {
-  display: grid;
-  gap: 2px;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.overdue-row-title {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .overdue-parent {
-  font-size: var(--fs-xs);
+  max-width: 100%;
+  overflow-wrap: anywhere;
   color: var(--color-text-tertiary);
+  font-size: var(--fs-xs);
+}
+
+.overdue-row-notes {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .overdue-meta {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--fs-xs);
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
 }
 
 .overdue-meta i {
   width: 8px;
   height: 8px;
+  flex: 0 0 8px;
   border-radius: 50%;
 }
 
 .overdue-age {
-  font-size: var(--fs-xs);
   color: var(--color-accent);
-  text-align: right;
+  font-size: var(--fs-xs);
 }
 
 .overdue-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
 }
 
 .overdue-actions button {
-  min-height: 32px;
-  padding: 4px var(--space-8);
-  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  background: var(--color-bg-raised);
   color: var(--color-text-secondary);
-  font-size: var(--fs-xs);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+}
+
+.overdue-actions button svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.4;
 }
 
 .overdue-actions button:hover { background: var(--color-bg-warm); }
+.overdue-actions button:focus-visible,
+.overdue-cleanup:focus-visible,
+.overdue-categories button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.overdue-actions .overdue-action-reschedule {
+  border-color: var(--color-accent-muted);
+  color: var(--color-accent);
+}
+.overdue-actions .overdue-action-reschedule:hover { background: var(--color-accent-light); }
+.overdue-actions .overdue-action-delete { color: #a45b50; }
 
 .overdue-empty {
   min-height: 280px;
@@ -203,31 +345,82 @@
 
 .overdue-toast button { text-decoration: underline; }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .overdue-backdrop { padding: 0; place-items: end stretch; }
   .overdue-modal {
     width: 100%;
     height: 100dvh;
     max-height: 100dvh;
+    overflow-y: auto;
     border: 0;
     border-radius: 0;
+    padding-bottom: env(safe-area-inset-bottom);
   }
-  .overdue-header { padding: var(--space-16); }
-  .overdue-tabs, .overdue-categories { padding-inline: var(--space-16); }
-  .overdue-content { padding-inline: var(--space-16); }
+  .overdue-header {
+    position: sticky;
+    z-index: 3;
+    top: 0;
+    padding: var(--space-12) var(--space-16);
+    background: var(--color-bg-raised);
+  }
+  .overdue-tabs {
+    position: sticky;
+    z-index: 3;
+    top: 64px;
+    padding-inline: var(--space-16);
+    background: var(--color-bg-raised);
+  }
+  .overdue-categories { padding-inline: var(--space-16); }
+  .overdue-cleanup-wrap { margin-inline: var(--space-16); }
+  .overdue-content {
+    flex: 0 0 auto;
+    overflow: visible;
+    padding: 0 var(--space-16) var(--space-24);
+  }
   .overdue-row {
-    grid-template-columns: 20px 1fr;
-    padding: var(--space-8) 0;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 8px;
+    padding: 16px 0;
   }
-  .overdue-age { grid-column: 2; text-align: left; }
+  .overdue-row--subtask { margin-left: 16px; }
+  .overdue-row-check { grid-column: 1; grid-row: 1; margin: 2px 0 0 2px; }
+  .overdue-row-main {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .overdue-row-title {
+    -webkit-line-clamp: 3;
+  }
   .overdue-actions {
     grid-column: 1 / -1;
+    grid-template-columns: 1fr 1fr;
+    margin-top: 4px;
   }
   .overdue-actions button {
-    width: 32px;
-    height: 32px;
-    overflow: hidden;
-    color: transparent;
+    min-height: 44px;
+    padding-inline: 6px;
+    gap: 4px;
   }
-  .overdue-actions button::before { content: '⋯'; color: var(--color-text); }
+  .overdue-row--subtask .overdue-actions {
+    width: calc(100% + 28px);
+    margin-left: -28px;
+  }
+}
+
+@media (max-width: 359px) {
+  .overdue-actions button {
+    padding-inline: 4px;
+    font-size: 11px;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .overdue-actions button { min-height: 44px; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .overdue-actions .overdue-action-delete,
+  :root[data-theme='dark'] .overdue-actions .overdue-action-delete {
+    color: #d78b7e;
+  }
 }

@@ -28,6 +28,7 @@ type Row = {
 export default function OverdueModal({ onClose, onEditTask }: Props) {
   const { state, dispatch } = useStore();
   const panelRef = useRef<HTMLDivElement>(null);
+  const categoryListRef = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<'window' | 'older'>('window');
   const [categoryIds, setCategoryIds] = useState<Set<number>>(new Set(state.categories.map((c) => c.id)));
   const [cleanupOpen, setCleanupOpen] = useState(false);
@@ -35,6 +36,17 @@ export default function OverdueModal({ onClose, onEditTask }: Props) {
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const today = todayDayNum();
   const overdueWindow = getOverdueWindow(today, state.weekStartMonday);
+
+  const [categoriesScrollable, setCategoriesScrollable] = useState(false);
+
+  useEffect(() => {
+    const list = categoryListRef.current;
+    if (!list) return;
+    const updateScrollFade = () => setCategoriesScrollable(list.scrollWidth > list.clientWidth + 1);
+    updateScrollFade();
+    window.addEventListener('resize', updateScrollFade);
+    return () => window.removeEventListener('resize', updateScrollFade);
+  }, [state.categories.length]);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -253,32 +265,37 @@ export default function OverdueModal({ onClose, onEditTask }: Props) {
           </button>
         </div>
 
-        <div className="overdue-categories" aria-label="Category filter">
-          <button
-            className={categoryIds.size === state.categories.length ? 'active' : ''}
-            onClick={() => setCategoryIds(new Set(state.categories.map((c) => c.id)))}
-          >
-            All
-          </button>
-          {state.categories.map((category) => (
+        <div className={`overdue-category-viewport ${categoriesScrollable ? 'is-scrollable' : ''}`}>
+          <div className="overdue-categories" ref={categoryListRef} aria-label="Category filter">
             <button
-              key={category.id}
-              className={categoryIds.has(category.id) ? 'active' : ''}
-              onClick={() => {
-                const next = new Set(categoryIds);
-                next.has(category.id) ? next.delete(category.id) : next.add(category.id);
-                setCategoryIds(next);
-              }}
+              className={categoryIds.size === state.categories.length ? 'active' : ''}
+              onClick={() => setCategoryIds(new Set(state.categories.map((c) => c.id)))}
             >
-              <span style={{ background: category.color }} />
-              {category.name}
+              All
             </button>
-          ))}
+            {state.categories.map((category) => (
+              <button
+                key={category.id}
+                className={categoryIds.has(category.id) ? 'active' : ''}
+                onClick={() => {
+                  const next = new Set(categoryIds);
+                  next.has(category.id) ? next.delete(category.id) : next.add(category.id);
+                  setCategoryIds(next);
+                }}
+              >
+                <span style={{ background: category.color }} />
+                {category.name}
+              </button>
+            ))}
+          </div>
         </div>
 
         {tab === 'older' && (
           <div className="overdue-cleanup-wrap">
-            <button className="overdue-cleanup" onClick={() => setCleanupOpen(true)}>Clean up</button>
+            <span className="overdue-cleanup-count">{olderRows.length} older items</span>
+            <button className="overdue-cleanup" onClick={() => setCleanupOpen(true)}>
+              Clean up
+            </button>
             {cleanupOpen && (
               <div className="overdue-cleanup-panel" role="alert">
                 <strong>{olderRows.filter((r) => r.kind === 'task').length} tasks and {olderRows.filter((r) => r.kind === 'subtask').length} sub-tasks</strong>
@@ -307,27 +324,48 @@ export default function OverdueModal({ onClose, onEditTask }: Props) {
                   const category = state.categories.find((c) => c.id === row.task.categoryId);
                   const overdueDays = today - row.day;
                   return (
-                    <div className="overdue-row" key={`${row.kind}-${row.task.id}-${row.subtaskIndex ?? ''}`}>
+                    <div
+                      className={`overdue-row ${row.kind === 'subtask' ? 'overdue-row--subtask' : ''}`}
+                      key={`${row.kind}-${row.task.id}-${row.subtaskIndex ?? ''}`}
+                    >
                       <input
+                        className="overdue-row-check"
                         type="checkbox"
                         checked={false}
                         onChange={() => toggleDone(row)}
                         aria-label={`Mark ${row.title} done`}
                       />
                       <div className="overdue-row-main">
-                        <strong>{row.title}</strong>
+                        <strong className="overdue-row-title">{row.title}</strong>
+                        {row.kind === 'task' && row.task.notes && (
+                          <span className="overdue-row-notes" title={row.task.notes}>
+                            {row.task.notes}
+                          </span>
+                        )}
                         {row.kind === 'subtask' && <span className="overdue-parent">in {row.task.title}</span>}
                         <span className="overdue-meta">
                           {category && <i style={{ background: category.color }} />}
                           {category?.name} · {formatShortDate(dayNumToDate(row.day), true)}
                         </span>
+                        <span className="overdue-age">{overdueDays} {overdueDays === 1 ? 'day' : 'days'} overdue</span>
                       </div>
-                      <span className="overdue-age">{overdueDays} {overdueDays === 1 ? 'day' : 'days'} overdue</span>
                       <div className="overdue-actions">
-                        <button onClick={() => reschedule(row)} title="Reschedule to today">Reschedule to today</button>
-                        <button onClick={() => toggleDone(row)} title="Done">Done</button>
-                        <button onClick={() => onEditTask(row.task.id)} title="Edit">Edit</button>
-                        <button onClick={() => deleteRow(row)} title="Delete">Delete</button>
+                        <button className="overdue-action-reschedule" onClick={() => reschedule(row)} title="Reschedule to today">
+                          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2v2m10-2v2M2 6h12M3 4h10a1 1 0 0 1 1 1v8H2V5a1 1 0 0 1 1-1Z"/><path d="M6 9h4m-2-2v4"/></svg>
+                          Reschedule to today
+                        </button>
+                        <button onClick={() => toggleDone(row)} title="Done">
+                          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3 3 7-7"/></svg>
+                          Done
+                        </button>
+                        <button onClick={() => onEditTask(row.task.id)} title="Edit">
+                          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 11-.7 3 3-.7L13 5.6 10.4 3 3 11Z"/><path d="m9.5 3.9 2.6 2.6"/></svg>
+                          Edit
+                        </button>
+                        <button className="overdue-action-delete" onClick={() => deleteRow(row)} title="Delete">
+                          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11m-9.5 0 .6 10h6.8L12 4M6 4V2.5h4V4m-3 2v5m2-5v5"/></svg>
+                          Delete
+                        </button>
                       </div>
                     </div>
                   );
